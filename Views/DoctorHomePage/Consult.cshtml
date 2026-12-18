@@ -1,0 +1,103 @@
+﻿@model ASPCoreProjectHospital.Models.ConsultPage
+@{
+    ViewData["Title"] = "Consultation";
+    var statusText = new[] { "", "Booked", "Completed", "Cancelled" };
+}
+
+<partial name="_DoctorStyle" />
+
+<div class="container py-4">
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="m-0">@Model.PatientName</h2>
+            <div>@Model.SlotDate.ToString("dd MMM yyyy"), @Model.SlotStart.ToString(@"hh\:mm") to @Model.SlotEnd.ToString(@"hh\:mm"), @statusText[Model.Status]</div>
+        </div>
+        <a asp-action="PageLoad" class="btn btn-light">Back to appointments</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="panel mb-4">
+                <h5>Patient</h5>
+                <div class="row g-2 small">
+                    <div class="col-6"><div class="label">Age</div>@Model.Age</div>
+                    <div class="col-6"><div class="label">Gender</div>@Model.Gender</div>
+                    <div class="col-6"><div class="label">Blood group</div>@Model.BloodGroup</div>
+                    <div class="col-6"><div class="label">Date of birth</div>@(Model.DOB?.ToString("dd MMM yyyy") ?? "Not given")</div>
+                    <div class="col-12"><div class="label">Address</div>@Model.Address</div>
+                    <div class="col-12"><div class="label">Reason for visit</div>@Model.Reason</div>
+                </div>
+            </div>
+
+            <form asp-action="SaveConsultation" method="post" class="panel">
+                <input type="hidden" asp-for="AppointmentId" />
+                <h5>Consultation</h5>
+                @if (!Model.CanWrite)
+                {
+                    <div class="alert alert-secondary">
+                        @(Model.Status == 3 ? "This appointment was cancelled." : "Notes can be written on the appointment day or later.")
+                    </div>
+                }
+                <fieldset @(Model.CanWrite ? "" : "disabled")>
+                    <label class="form-label">Diagnosis</label>
+                    <textarea asp-for="Diagnosis" class="form-control mb-3" rows="2" maxlength="500"></textarea>
+
+                    <label class="form-label">Notes</label>
+                    <textarea asp-for="Notes" class="form-control mb-3" rows="4" maxlength="1000"></textarea>
+
+                    <label class="form-label">Prescribed medicine</label>
+                    <textarea asp-for="Prescription" class="form-control mb-3" rows="4" maxlength="1000"></textarea>
+
+                    <label class="form-label">Follow-up date (optional)</label>
+                    <input type="date" name="FollowUpDate" class="form-control mb-3"
+                           min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                           value="@(Model.FollowUpDate?.ToString("yyyy-MM-dd"))" />
+
+                    <button type="submit" class="btn btn-success">Save consultation</button>
+                </fieldset>
+            </form>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="panel">
+                <h5>Patient history</h5>
+                @if (!Model.History.Any())
+                {
+                    <p class="text-muted m-0">No earlier visits recorded.</p>
+                }
+                @foreach (var v in Model.History)
+                {
+                    <div class="visit">
+                        <strong>@v.SlotDate.ToString("dd MMM yyyy")</strong>, Dr. @v.DoctorName (@v.DepartmentName)
+                        <div class="label">Reason</div><p class="pre">@v.Reason</p>
+                        <div class="label">Diagnosis</div><p class="pre">@v.Diagnosis</p>
+                        @if (!string.IsNullOrWhiteSpace(v.Notes))
+                        {
+                            <div class="label">Notes</div>
+                            <p class="pre">@v.Notes</p>
+     }
+                        @if (!string.IsNullOrWhiteSpace(v.Prescription))
+                        {
+                            <div class="label">Prescribed medicine</div>
+                            <p class="pre">@v.Prescription</p>
+     }
+                        @if (v.FollowUpDate != null)
+                        {
+                            <div class="label">Follow-up</div>
+                            <p class="pre">@v.FollowUpDate.Value.ToString("dd MMM yyyy")</p>
+     }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,625 @@
+﻿@{
+    ViewData["Title"] = "Doctor Home";
+}
+
+<partial name="_DoctorStyle" />
+
+<div class="container py-4 doctor-dashboard">
+
+    <!-- Header -->
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="welcome-label">DOCTOR DASHBOARD</div>
+            <h2 class="m-0">Welcome Dr. @ViewBag.DoctorName</h2>
+            <div id="liveState" class="live-state" aria-live="polite">
+                <span class="live-dot"></span>
+                Connecting...
+            </div>
+        </div>
+
+        <a asp-action="Account" class="btn btn-light account-btn">
+            <span>⚙</span> Username and password
+        </a>
+    </div>
+
+    <!-- Date Navigation -->
+    <div class="panel date-panel mb-4">
+
+        <div class="date-heading">
+            <div>
+                <h5>Appointments</h5>
+                <p>View and manage your daily appointments</p>
+            </div>
+            <div class="calendar-icon">📅</div>
+        </div>
+
+        <div class="date-controls">
+            <button type="button" id="prev" class="btn date-btn">
+                ← Previous day
+            </button>
+
+            <div class="date-input-wrapper">
+                <input type="date" id="day"
+                       class="form-control"
+                       value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </div>
+
+            <button type="button" id="next" class="btn date-btn">
+                Next day →
+            </button>
+
+            <button type="button" id="today" class="btn today-btn">
+                Today
+            </button>
+        </div>
+
+        <div class="appointment-summary">
+            <span class="summary-icon">◷</span>
+            <span id="summary" class="text-muted"></span>
+        </div>
+
+    </div>
+
+    <!-- Appointment List -->
+    <div class="panel appointment-panel">
+
+        <div class="list-heading">
+            <div>
+                <h5>Appointment Schedule</h5>
+                <p>Patients scheduled for the selected date</p>
+            </div>
+            <span class="schedule-label">Daily Schedule</span>
+        </div>
+
+        <div class="appointment-list" id="list"></div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+
+    <script>
+        const day = document.getElementById('day');
+        const list = document.getElementById('list');
+        const summary = document.getElementById('summary');
+        const liveState = document.getElementById('liveState');
+        const statusText = { 1: 'Booked', 2: 'Completed', 3: 'Cancelled' };
+        const consultUrl = '@Url.Action("Consult", "DoctorHomePage")';
+        const dataUrl = '@Url.Action("AppointmentsJson", "DoctorHomePage")';
+        let latest = 0;
+
+        function fmt(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function moveDay(n) {
+            const d = new Date(day.value + 'T00:00:00');
+            d.setDate(d.getDate() + n);
+            day.value = fmt(d);
+            load();
+        }
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+
+        function row(a) {
+            const link = el('a', 'appt');
+            link.href = consultUrl + '?id=' + a.appointmentId;
+
+            const who = el('div', 'patient-info');
+
+            who.append(
+                el('strong', 'patient-name', a.patientName),
+                el('div', 'patient-details', a.age + ' yrs, ' + a.gender + '. ' + a.reason)
+            );
+
+            link.append(
+                el('div', 'time', a.slotStart.slice(0, 5) + ' to ' + a.slotEnd.slice(0, 5)),
+                who,
+                el('span', 'badge-s s' + a.status, statusText[a.status] || '')
+            );
+
+            return link;
+        }
+
+        async function load() {
+            const mine = ++latest;
+
+            const res = await fetch(dataUrl + '?date=' + day.value);
+
+            if (!res.ok || mine !== latest) return;
+
+            const items = await res.json();
+
+            if (mine !== latest) return;
+
+            list.replaceChildren();
+
+            if (!items.length) {
+                const empty = el('div', 'empty-state');
+                empty.append(
+                    el('div', 'empty-icon', '📅'),
+                    el('h5', '', 'No appointments'),
+                    el('p', '', 'There are no appointments scheduled for this day.')
+                );
+                list.append(empty);
+            }
+
+            items.forEach(a => list.append(row(a)));
+
+            const done = items.filter(a => a.status === 2).length;
+
+            summary.textContent = items.length
+                ? items.length + ' appointments, ' + done + ' completed'
+                : '';
+        }
+
+        document.getElementById('prev').onclick = () => moveDay(-1);
+        document.getElementById('next').onclick = () => moveDay(1);
+        document.getElementById('today').onclick = () => {
+            day.value = fmt(new Date());
+            load();
+        };
+
+        day.onchange = load;
+
+        // Live updates
+        const conn = new signalR.HubConnectionBuilder()
+            .withUrl('/appointmentHub')
+            .withAutomaticReconnect()
+            .build();
+
+        conn.on('AppointmentsChanged', load);
+
+        conn.onreconnecting(() => {
+            liveState.textContent = 'Reconnecting...';
+            liveState.classList.remove('connected');
+        });
+
+        conn.onreconnected(() => {
+            liveState.textContent = 'Live updates on';
+            liveState.classList.add('connected');
+            load();
+        });
+
+        conn.onclose(() => {
+            liveState.textContent = 'Live updates off. Refresh the page.';
+            liveState.classList.remove('connected');
+        });
+
+        conn.start()
+            .then(() => {
+                liveState.textContent = 'Live updates on';
+                liveState.classList.add('connected');
+            })
+            .catch(() => {
+                liveState.textContent = 'Live updates off. Refresh the page.';
+                liveState.classList.remove('connected');
+            });
+
+        load();
+    </script>
+}
+
+<style>
+
+    body {
+        background: #f1f5f9;
+        color: #1e293b;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .doctor-dashboard {
+        max-width: 1150px;
+    }
+
+    /* HEADER */
+
+    .page-hero {
+        background: linear-gradient(135deg, #0d9488, #6366f1);
+        color: white;
+        border-radius: 20px;
+        padding: 28px 32px;
+        margin-bottom: 26px;
+        box-shadow: 0 10px 30px rgba(13,148,136,.20);
+    }
+
+    .welcome-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        opacity: .8;
+        margin-bottom: 9px;
+    }
+
+    .page-hero h2 {
+        font-size: 25px;
+        font-weight: 700;
+    }
+
+    .live-state {
+        margin-top: 12px;
+        font-size: 12px;
+        color: rgba(255,255,255,.85);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        background: #fbbf24;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    .live-state.connected .live-dot {
+        background: #86efac;
+        box-shadow: 0 0 8px rgba(134,239,172,.8);
+    }
+
+    .account-btn {
+        border-radius: 11px;
+        padding: 11px 18px;
+        font-size: 13px;
+        font-weight: 650;
+        color: #334155;
+        border: none;
+        transition: .2s;
+    }
+
+        .account-btn:hover {
+            transform: translateY(-2px);
+            background: #f0fdfa;
+        }
+
+    /* PANELS */
+
+    .panel {
+        background: #fff;
+        border-radius: 18px;
+        padding: 25px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 5px 20px rgba(15,23,42,.045);
+    }
+
+    /* DATE PANEL */
+
+    .date-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 22px;
+    }
+
+        .date-heading h5,
+        .list-heading h5 {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            color: #1e293b;
+        }
+
+        .date-heading p,
+        .list-heading p {
+            font-size: 12px;
+            color: #94a3b8;
+            margin: 0;
+        }
+
+    .calendar-icon {
+        width: 43px;
+        height: 43px;
+        background: #ccfbf1;
+        color: #0f766e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        font-size: 20px;
+    }
+
+    .date-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+    }
+
+    .date-btn {
+        border: 1px solid #dbe3ed;
+        background: #fff;
+        color: #475569;
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        transition: .2s;
+    }
+
+        .date-btn:hover {
+            background: #f0fdfa;
+            border-color: #0d9488;
+            color: #0f766e;
+        }
+
+    .date-input-wrapper {
+        flex: 1;
+        min-width: 180px;
+    }
+
+    .date-controls .form-control {
+        height: 43px;
+        border-radius: 10px;
+        border: 1.5px solid #dbe3ed;
+        background: #f8fafc;
+        font-size: 13px;
+        color: #334155;
+        box-shadow: none;
+    }
+
+        .date-controls .form-control:focus {
+            border-color: #0d9488;
+            box-shadow: 0 0 0 3px rgba(13,148,136,.1);
+        }
+
+    .today-btn {
+        background: #0d9488;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 22px;
+        font-size: 13px;
+        font-weight: 650;
+        transition: .2s;
+    }
+
+        .today-btn:hover {
+            background: #0f766e;
+            color: white;
+        }
+
+    .appointment-summary {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 17px;
+        margin-top: 20px;
+        font-size: 12px;
+    }
+
+    .summary-icon {
+        font-size: 18px;
+        color: #0d9488;
+    }
+
+    /* APPOINTMENT LIST */
+
+    .appointment-panel {
+        padding: 25px;
+    }
+
+    .list-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .schedule-label {
+        font-size: 11px;
+        font-weight: 650;
+        color: #0f766e;
+        background: #ccfbf1;
+        padding: 7px 12px;
+        border-radius: 30px;
+        white-space: nowrap;
+    }
+
+    .appointment-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* APPOINTMENT CARD */
+
+    .appt {
+        display: grid;
+        grid-template-columns: 165px 1fr auto;
+        gap: 18px;
+        align-items: center;
+        padding: 18px 16px;
+        margin-bottom: 10px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        border-radius: 13px;
+        color: inherit;
+        text-decoration: none;
+        transition: all .2s ease;
+    }
+
+        .appt:last-child {
+            margin-bottom: 0;
+        }
+
+        .appt:hover {
+            background: #f8fffd;
+            border-color: #99f6e4;
+            transform: translateX(3px);
+            box-shadow: 0 4px 14px rgba(13,148,136,.07);
+        }
+
+        .appt:focus-visible {
+            outline: 3px solid #6366f1;
+            outline-offset: 2px;
+        }
+
+    .time {
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f766e;
+        background: #f0fdfa;
+        padding: 10px 12px;
+        border-radius: 9px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .patient-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: #1e293b;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .patient-details {
+        font-size: 12px;
+        color: #64748b;
+        line-height: 1.5;
+    }
+
+    /* STATUS BADGES */
+
+    .badge-s {
+        border-radius: 30px;
+        padding: 7px 14px;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .s1 {
+        background: #e0e7ff;
+        color: #3730a3;
+    }
+
+    .s2 {
+        background: #ccfbf1;
+        color: #0f766e;
+    }
+
+    .s3 {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    /* EMPTY STATE */
+
+    .empty-state {
+        text-align: center;
+        padding: 55px 20px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 14px;
+    }
+
+    .empty-icon {
+        font-size: 35px;
+        margin-bottom: 12px;
+    }
+
+    .empty-state h5 {
+        font-size: 16px;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 7px;
+    }
+
+    .empty-state p {
+        font-size: 13px;
+        color: #94a3b8;
+        margin: 0;
+    }
+
+    /* RESPONSIVE */
+
+    @@media (max-width: 768px) {
+
+        .page-hero {
+            padding: 23px;
+        }
+
+            .page-hero h2 {
+                font-size: 21px;
+            }
+
+        .panel {
+            padding: 20px;
+        }
+
+        .appt {
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+        }
+
+        .time {
+            grid-column: 1 / -1;
+            text-align: left;
+            width: fit-content;
+        }
+    }
+
+    @@media (max-width: 575px) {
+
+        .page-hero {
+            padding: 20px;
+        }
+
+        .account-btn {
+            width: 100%;
+            text-align: center;
+        }
+
+        .date-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .date-input-wrapper {
+            grid-column: 1 / -1;
+            grid-row: 1;
+        }
+
+        .date-controls .form-control {
+            width: 100%;
+        }
+
+        .date-controls button {
+            width: 100%;
+        }
+
+        .appt {
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .time {
+            grid-column: auto;
+        }
+
+        .badge-s {
+            justify-self: start;
+        }
+
+        .list-heading {
+            align-items: flex-start;
+        }
+
+        .schedule-label {
+            font-size: 10px;
+        }
+    }
+
+</style>

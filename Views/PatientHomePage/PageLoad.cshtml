@@ -1,0 +1,279 @@
+﻿@{
+    ViewData["Title"] = "My Appointments";
+}
+
+<partial name="_PatientStyle" />
+@Html.AntiForgeryToken()
+
+<div class="container py-4 portal">
+
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="eyebrow">PATIENT PORTAL</div>
+            <h2>Welcome, @ViewBag.PatientName</h2>
+            <div id="liveState" class="live-state" aria-live="polite"><span class="live-dot"></span><span id="liveText">Connecting...</span></div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a asp-action="Book" class="hero-btn">+ Book appointment</a>
+            <a asp-action="Logout" class="hero-btn ghost">Log out</a>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat"><div class="k">Upcoming</div><div class="v" id="statUp">0</div></div>
+        <div class="stat"><div class="k">Completed visits</div><div class="v" id="statDone">0</div></div>
+        <div class="stat"><div class="k">Next appointment</div><div class="v small" id="statNext">None booked</div></div>
+    </div>
+
+    <div class="panel mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5>My appointments</h5>
+                <p class="muted">Select a visit to see the doctor's notes and prescription.</p>
+            </div>
+            <div class="tabs" role="tablist">
+                <button type="button" class="tab" role="tab" id="tabUp" aria-selected="true">Upcoming</button>
+                <button type="button" class="tab" role="tab" id="tabHist" aria-selected="false">History</button>
+            </div>
+        </div>
+        <div id="list" role="tabpanel"></div>
+    </div>
+
+    <div class="panel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+                <h5>Doctors &amp; schedules</h5>
+                <p class="muted">Check available doctors and their consultation hours.</p>
+            </div>
+            <a asp-action="Book" class="btn-soft">Book a visit</a>
+        </div>
+        <div id="docSchedules" class="doc-grid">
+            <p class="muted">Loading doctors...</p>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast-box" role="status" aria-live="polite"></div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        const list = document.getElementById('list');
+        const docSchedules = document.getElementById('docSchedules');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+        const photoBase = '@Url.Content("~/DoctorPhoto/")';
+        const dataUrl = '@Url.Action("AppointmentsJson", "PatientHomePage")';
+        const doctorsUrl = '@Url.Action("DoctorsAndSchedulesJson", "PatientHomePage")';
+        const consultUrl = '@Url.Action("ConsultationJson", "PatientHomePage")';
+        const cancelUrl = '@Url.Action("Cancel", "PatientHomePage")';
+        const bookUrl = '@Url.Action("Book", "PatientHomePage")';
+        const statusText = { 1: 'Booked', 2: 'Completed', 3: 'Cancelled' };
+        let all = [], tab = 'up', latest = 0;
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+        function t12(t) {
+            let [h, m] = t.split(':'); h = +h;
+            return (h % 12 || 12) + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM');
+        }
+        const startOf = a => new Date(a.slotDate.slice(0, 10) + 'T' + a.slotStart);
+        const endOf = a => new Date(a.slotDate.slice(0, 10) + 'T' + a.slotEnd);
+        const isUpcoming = a => a.status === 1 && endOf(a) > new Date();
+
+        function toast(msg, ok = true) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast-box show' + (ok ? '' : ' bad');
+            clearTimeout(t._h);
+            t._h = setTimeout(() => t.className = 'toast-box', 3500);
+        }
+        async function post(url, data) {
+            try {
+                const r = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body: new URLSearchParams(data) });
+                return await r.json();
+            } catch { return { ok: false, message: 'Something went wrong. Please try again.' }; }
+        }
+        function field(box, label, text) {
+            if (!text) return;
+            box.append(el('div', 'lab', label), el('p', '', text));
+        }
+
+        // ---------- Doctors & Schedules ----------
+        async function loadDoctorsAndSchedules() {
+            try {
+                const r = await fetch(doctorsUrl);
+                if (!r.ok) {
+                    docSchedules.replaceChildren(el('p', 'muted', 'Could not load doctors right now.'));
+                    return;
+                }
+                const docs = await r.json();
+                docSchedules.replaceChildren();
+
+                if (!docs.length) {
+                    docSchedules.append(el('p', 'muted', 'No doctors found yet.'));
+                    return;
+                }
+
+                docs.forEach(d => {
+                    const card = el('div', 'doc-card sched-card');
+                    const img = el('img');
+                    img.src = photoBase + d.photo;
+                    img.alt = '';
+                    img.onerror = () => { img.onerror = null; img.src = photoBase + 'default.png'; };
+
+                    const txt = el('div', 'sched-body');
+                    txt.append(
+                        el('span', 'n', 'Dr. ' + d.name),
+                        el('span', 'q', d.department + ' • ' + d.qualification + ' (' + d.experience + ' yrs)'),
+                        el('span', 'f', '₹' + Number(d.fee).toLocaleString('en-IN'))
+                    );
+
+                    if (d.hasSchedule) {
+                        let hours = t12(d.startTime) + ' – ' + t12(d.endTime) + ' (' + d.slotMinutes + ' min slots)';
+                        txt.append(el('div', 'sched-time', hours));
+                        if (d.breakStart && d.breakEnd) {
+                            txt.append(el('div', 'muted', 'Break: ' + t12(d.breakStart) + ' – ' + t12(d.breakEnd)));
+                        }
+                    } else {
+                        txt.append(el('div', 'sched-time none', 'Schedule not set yet'));
+                    }
+
+                    card.append(img, txt);
+                    docSchedules.append(card);
+                });
+            } catch {
+                docSchedules.replaceChildren(el('p', 'muted', 'Could not load doctors right now.'));
+            }
+        }
+
+        // ---------- Appointments ----------
+        async function toggleDetail(a, btn, box) {
+            if (!box.hidden) { box.hidden = true; btn.textContent = 'View details'; btn.setAttribute('aria-expanded', 'false'); return; }
+            if (!box.dataset.loaded) {
+                const r = await fetch(consultUrl + '?id=' + a.appointmentId);
+                if (!r.ok) { toast('Details are not available yet.', false); return; }
+                const c = await r.json();
+                field(box, 'Diagnosis', c.diagnosis);
+                field(box, 'Doctor\'s notes', c.notes);
+                field(box, 'Prescribed medicine', c.prescription);
+                if (c.followUpDate) field(box, 'Follow-up', new Date(c.followUpDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
+                box.dataset.loaded = '1';
+            }
+            box.hidden = false; btn.textContent = 'Hide details'; btn.setAttribute('aria-expanded', 'true');
+        }
+
+        async function cancelAppt(a, btn) {
+            const when = startOf(a).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) + ' at ' + t12(a.slotStart);
+            if (!confirm('Cancel your appointment with Dr. ' + a.doctorName + ' on ' + when + '?')) return;
+            btn.disabled = true;
+            const res = await post(cancelUrl, { id: a.appointmentId });
+            toast(res.message, res.ok);
+            if (!res.ok) btn.disabled = false;
+            load();
+        }
+
+        function card(a) {
+            const s = startOf(a);
+            const box = el('div', 'appt');
+
+            const dateBlock = el('div', 'date-block');
+            dateBlock.append(el('span', 'dow', s.toLocaleDateString('en-IN', { weekday: 'short' })),
+                             el('span', 'dnum', s.getDate()),
+                             el('span', 'mon', s.toLocaleDateString('en-IN', { month: 'short' })));
+
+            const info = el('div', 'info');
+            info.append(el('div', 'when', t12(a.slotStart) + ' to ' + t12(a.slotEnd)),
+                        el('strong', 'doc', 'Dr. ' + a.doctorName),
+                        el('div', 'meta', a.departmentName + '. ' + a.reason));
+
+            const side = el('div', 'side');
+            const missed = a.status === 1 && !isUpcoming(a);
+            side.append(el('span', 'badge-s s' + (missed ? 4 : a.status), missed ? 'Not recorded' : statusText[a.status]));
+
+            box.append(dateBlock, info, side);
+
+            if (isUpcoming(a)) {
+                const b = el('button', 'btn-soft danger', 'Cancel');
+                b.type = 'button';
+                b.onclick = () => cancelAppt(a, b);
+                side.append(b);
+            } else if (a.status === 2) {
+                const detail = el('div', 'detail'); detail.hidden = true;
+                const b = el('button', 'btn-soft', 'View details');
+                b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+                b.onclick = () => toggleDetail(a, b, detail);
+                side.append(b);
+                box.append(detail);
+            }
+            return box;
+        }
+
+        function render() {
+            const up = all.filter(isUpcoming).sort((x, y) => startOf(x) - startOf(y));
+            const hist = all.filter(a => !isUpcoming(a));
+
+            document.getElementById('statUp').textContent = up.length;
+            document.getElementById('statDone').textContent = all.filter(a => a.status === 2).length;
+            document.getElementById('statNext').textContent = up.length
+                ? startOf(up[0]).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + t12(up[0].slotStart) + ' with Dr. ' + up[0].doctorName
+                : 'None booked';
+            document.getElementById('tabUp').textContent = 'Upcoming (' + up.length + ')';
+            document.getElementById('tabHist').textContent = 'History (' + hist.length + ')';
+
+            const items = tab === 'up' ? up : hist;
+            list.replaceChildren();
+            if (!items.length) {
+                const empty = el('div', 'empty-state');
+                empty.append(el('div', 'ico', tab === 'up' ? '📅' : '🗂'),
+                             el('h5', '', tab === 'up' ? 'No upcoming appointments' : 'No past appointments yet'),
+                             el('p', 'muted', tab === 'up' ? 'Book a visit with one of our doctors in a few steps.' : 'Your completed and cancelled visits will appear here.'));
+                if (tab === 'up') {
+                    const link = el('a', 'btn-main mt-3', 'Book an appointment');
+                    link.href = bookUrl;
+                    empty.append(link);
+                }
+                list.append(empty);
+            }
+            items.forEach(a => list.append(card(a)));
+        }
+
+        async function load() {
+            const mine = ++latest;
+            const r = await fetch(dataUrl);
+            if (!r.ok || mine !== latest) return;
+            all = await r.json();
+            if (mine === latest) render();
+        }
+
+        function setTab(t) {
+            tab = t;
+            document.getElementById('tabUp').setAttribute('aria-selected', t === 'up');
+            document.getElementById('tabHist').setAttribute('aria-selected', t === 'hist');
+            render();
+        }
+        document.getElementById('tabUp').onclick = () => setTab('up');
+        document.getElementById('tabHist').onclick = () => setTab('hist');
+
+        // live updates
+        const liveState = document.getElementById('liveState'), liveText = document.getElementById('liveText');
+        function live(on, text) { liveState.classList.toggle('connected', on); liveText.textContent = text; }
+        const conn = new signalR.HubConnectionBuilder().withUrl('/appointmentHub').withAutomaticReconnect().build();
+        conn.on('AppointmentsChanged', load);
+        conn.onreconnecting(() => live(false, 'Reconnecting...'));
+        conn.onreconnected(() => { live(true, 'Live updates on'); load(); });
+        conn.onclose(() => live(false, 'Live updates off. Refresh the page.'));
+        conn.start().then(() => live(true, 'Live updates on')).catch(() => live(false, 'Live updates off. Refresh the page.'));
+
+        if (new URLSearchParams(location.search).get('booked')) {
+            toast('Appointment booked. See you then!');
+            history.replaceState(null, '', location.pathname);
+        }
+
+        load();
+        loadDoctorsAndSchedules();
+    </script>
+}

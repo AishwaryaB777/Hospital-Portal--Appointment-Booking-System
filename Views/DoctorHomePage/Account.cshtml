@@ -1,0 +1,308 @@
+﻿@model ASPCoreProjectHospital.Models.ChangeLogin
+
+@{
+    ViewData["Title"] = "Username and password";
+}
+
+<partial name="_DoctorStyle" />
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+<div class="container py-4 account-container">
+
+    <div class="page-hero d-flex justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="m-0">Username and password</h2>
+            <p class="mb-0 mt-2">Manage your account credentials securely.</p>
+        </div>
+
+        <a asp-action="PageLoad" class="btn btn-light">Back</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Success"]
+        </div>
+    }
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">
+            @ViewBag.Error
+        </div>
+    }
+
+    <form asp-action="Account" method="post" class="panel">
+
+        <div class="section-heading">
+            <div class="section-icon">
+                <span>🔐</span>
+            </div>
+            <div>
+                <h5>Account Security</h5>
+                <p>Update your username and password below.</p>
+            </div>
+        </div>
+
+        <div class="form-group-custom">
+            <label asp-for="CurrentPassword" class="form-label">
+                Current password
+            </label>
+
+            <input asp-for="CurrentPassword"
+                   type="password"
+                   class="form-control"
+                   placeholder="Enter your current password"
+                   autocomplete="current-password" />
+        </div>
+
+        <div class="form-group-custom">
+            <label asp-for="NewUsername" class="form-label">
+                New username
+            </label>
+
+            <input asp-for="NewUsername"
+                   class="form-control"
+                   placeholder="Enter your new username"
+                   autocomplete="username" />
+        </div>
+
+        <div class="form-divider"></div>
+
+        <div class="form-group-custom">
+            <label asp-for="NewPassword" class="form-label">
+                New password
+            </label>
+
+            <input asp-for="NewPassword"
+                   type="password"
+                   class="form-control"
+                   placeholder="Enter your new password"
+                   autocomplete="new-password" />
+        </div>
+
+        <div class="form-group-custom">
+            <label asp-for="ConfirmPassword" class="form-label">
+                Confirm new password
+            </label>
+
+            <input asp-for="ConfirmPassword"
+                   type="password"
+                   class="form-control"
+                   placeholder="Re-enter your new password"
+                   autocomplete="new-password" />
+        </div>
+
+        <div class="security-note">
+            <span>ℹ️</span>
+            <span>
+                Enter your current password every time you change either your username or password.
+            </span>
+        </div>
+
+        <div class="button-area">
+            <button type="submit" class="btn btn-success">
+                Save Changes
+            </button>
+        </div>
+
+    </form>
+</div>
+
+<style>
+    body {
+        background: #f1f5f9;
+        color: #1e293b;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .account-container {
+        max-width: 560px;
+    }
+
+    /* Header */
+    .page-hero {
+        background: linear-gradient(135deg, #0d9488, #6366f1);
+        color: #fff;
+        border-radius: 20px;
+        padding: 25px 30px;
+        margin-bottom: 24px;
+        box-shadow: 0 10px 30px rgba(13,148,136,.20);
+    }
+
+        .page-hero h2 {
+            font-size: 23px;
+            font-weight: 700;
+        }
+
+        .page-hero p {
+            font-size: 13px;
+            color: rgba(255,255,255,.85);
+        }
+
+        .page-hero .btn-light {
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 9px 18px;
+            white-space: nowrap;
+        }
+
+    /* Main form panel */
+    .panel {
+        background: #fff;
+        border-radius: 20px;
+        padding: 30px;
+        box-shadow: 0 8px 25px rgba(15,23,42,.07);
+        border: 1px solid #e2e8f0;
+    }
+
+    /* Section heading */
+    .section-heading {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 28px;
+    }
+
+    .section-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: #ccfbf1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 21px;
+    }
+
+    .section-heading h5 {
+        font-size: 17px;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0 0 4px;
+    }
+
+    .section-heading p {
+        font-size: 12px;
+        color: #64748b;
+        margin: 0;
+    }
+
+    /* Form groups */
+    .form-group-custom {
+        margin-bottom: 20px;
+    }
+
+    .panel .form-label {
+        font-size: 13px;
+        font-weight: 650;
+        color: #334155;
+        margin-bottom: 8px;
+        display: block;
+    }
+
+    /* Input fields */
+    .panel .form-control {
+        height: 49px;
+        border: 1.5px solid #dbe3ed;
+        border-radius: 11px;
+        padding: 11px 15px;
+        font-size: 14px;
+        color: #1e293b;
+        background: #f8fafc;
+        transition: all .2s ease;
+        box-shadow: none;
+    }
+
+        .panel .form-control::placeholder {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .panel .form-control:hover {
+            border-color: #94a3b8;
+            background: #fff;
+        }
+
+        .panel .form-control:focus {
+            border-color: #0d9488;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(13,148,136,.12);
+            outline: none;
+        }
+
+    /* Divider */
+    .form-divider {
+        height: 1px;
+        background: #e2e8f0;
+        margin: 25px 0;
+    }
+
+    /* Security note */
+    .security-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 15px;
+        border-radius: 11px;
+        background: #f0fdfa;
+        border: 1px solid #ccfbf1;
+        color: #0f766e;
+        font-size: 12px;
+        line-height: 1.6;
+        margin-top: 5px;
+    }
+
+    /* Save button */
+    .button-area {
+        margin-top: 25px;
+    }
+
+    .panel .btn-success {
+        width: 100%;
+        background: linear-gradient(135deg, #0d9488, #0f766e);
+        border: none;
+        border-radius: 11px;
+        padding: 13px 25px;
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: .2px;
+        box-shadow: 0 4px 12px rgba(13,148,136,.2);
+        transition: all .2s ease;
+    }
+
+        .panel .btn-success:hover {
+            background: linear-gradient(135deg, #0f766e, #115e59);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 16px rgba(13,148,136,.25);
+        }
+
+    /* Alerts */
+    .alert {
+        border-radius: 12px;
+        font-size: 14px;
+        border: none;
+        padding: 14px 18px;
+    }
+
+    /* Responsive */
+    @@media (max-width: 575px) {
+        .page-hero {
+            padding: 20px;
+        }
+
+            .page-hero h2 {
+                font-size: 18px;
+            }
+
+        .panel {
+            padding: 20px;
+        }
+
+        .section-heading {
+            gap: 10px;
+        }
+    }
+</style>

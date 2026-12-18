@@ -1,0 +1,91 @@
+﻿@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "Doctor Leaves";
+    int did = ViewBag.DId;
+    var leaves = (List<DateTime>)ViewBag.Leaves;
+}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+<style>
+    body {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    .page-hero {
+        background: linear-gradient(135deg, #0d9488, #6366f1);
+        color: #fff;
+        border-radius: 20px;
+        padding: 24px 32px;
+    }
+
+    .panel {
+        background: #fff;
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: 0 4px 14px rgba(0,0,0,.06);
+    }
+</style>
+
+<div class="container py-4" style="max-width: 760px;">
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h2 class="m-0">Doctor Leaves</h2>
+        <a asp-action="Schedule" asp-route-did="@did" class="btn btn-light">Back to schedule</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="panel mb-4">
+        <label class="form-label">Doctor</label>
+        <select id="doc" asp-items="ViewBag.Doctors" class="form-select">
+            <option value="0">Select a doctor</option>
+        </select>
+    </div>
+
+    @if (did > 0)
+    {
+        <div class="panel mb-4">
+            <form asp-action="AddLeave" method="post" class="d-flex gap-2 align-items-end">
+                <input type="hidden" name="did" value="@did" />
+                <div class="flex-grow-1">
+                    <label class="form-label">Leave date</label>
+                    <input type="date" name="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                </div>
+                <button type="submit" class="btn btn-success">Mark leave</button>
+            </form>
+        </div>
+
+        <div class="panel">
+            <h5 class="mb-3">Upcoming leaves</h5>
+            @if (!leaves.Any())
+            {
+                <p class="text-muted m-0">No upcoming leaves.</p>
+            }
+            @foreach (var l in leaves)
+            {
+                <form asp-action="RemoveLeave" method="post" class="d-flex justify-content-between align-items-center border-bottom py-2">
+                    <input type="hidden" name="did" value="@did" />
+                    <input type="hidden" name="date" value="@l.ToString("yyyy-MM-dd")" />
+                    <span>@l.ToString("dddd, dd MMM yyyy")</span>
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('doc').addEventListener('change', e => {
+            location.href = '@Url.Action("Leaves", "AdminHomePage")?did=' + e.target.value;
+        });
+    </script>
+}

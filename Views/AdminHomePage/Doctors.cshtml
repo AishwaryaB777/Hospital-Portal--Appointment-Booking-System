@@ -1,0 +1,339 @@
+﻿@model ASPCoreProjectHospital.Models.DepartmentDoctors
+@{
+    ViewData["Title"] = Model.DepartmentName + " - Doctors";
+    var schedules = (List<ASPCoreProjectHospital.Models.DoctorSchedule>)ViewBag.Schedules;
+}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+
+<style>
+    :root {
+        --primary: #0d9488;
+        --primary-dark: #0f766e;
+        --accent: #6366f1;
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #1e293b;
+        --muted: #64748b;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    /* Hero */
+    .page-hero {
+        background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+        color: #fff;
+        border-radius: 20px;
+        padding: 28px 36px;
+        margin-bottom: 24px;
+        box-shadow: 0 10px 30px rgba(13,148,136,.25);
+    }
+
+        .page-hero h2 {
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .page-hero p {
+            opacity: .9;
+            margin: 0;
+        }
+
+    .hero-btn {
+        border-radius: 50px;
+        font-weight: 600;
+        padding: 10px 22px;
+        border: 0;
+        background: #fff;
+        color: var(--primary-dark);
+        transition: .2s;
+    }
+
+        .hero-btn:hover {
+            transform: translateY(-2px);
+            color: var(--primary-dark);
+        }
+
+        .hero-btn.outline {
+            background: rgba(255,255,255,.15);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,.6);
+        }
+
+            .hero-btn.outline:hover {
+                color: #fff;
+            }
+
+    /* Search */
+    .search-wrap {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 18px 20px;
+        box-shadow: 0 4px 14px rgba(0,0,0,.06);
+        margin-bottom: 28px;
+    }
+
+    .search-box {
+        position: relative;
+    }
+
+        .search-box i {
+            position: absolute;
+            left: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 1.1rem;
+        }
+
+        .search-box input {
+            border-radius: 50px;
+            padding: 12px 20px 12px 48px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+            .search-box input:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 .2rem rgba(13,148,136,.15);
+                background: #fff;
+            }
+
+    /* Doctor card (the whole card is a link to the schedule page) */
+    .card-link {
+        display: block;
+        height: 100%;
+        color: inherit;
+        text-decoration: none;
+        border-radius: 18px;
+    }
+
+        .card-link:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+    .doctor-card {
+        background: var(--card);
+        border-radius: 18px;
+        overflow: hidden;
+        height: 100%;
+        box-shadow: 0 4px 14px rgba(0,0,0,.06);
+        transition: .25s;
+        text-align: center;
+        padding-bottom: 18px;
+    }
+
+    .card-link:hover .doctor-card {
+        transform: translateY(-5px);
+        box-shadow: 0 14px 30px rgba(0,0,0,.12);
+    }
+
+    .doctor-banner {
+        height: 70px;
+        background: linear-gradient(135deg, #99f6e4, #c7d2fe);
+    }
+
+    .doctor-photo {
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        object-fit: cover;
+        object-position: center top;
+        border: 4px solid #fff;
+        margin-top: -55px;
+        background: #e2e8f0;
+        box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    }
+
+    .doctor-card h5 {
+        margin: 10px 0 6px;
+        font-weight: 700;
+    }
+
+    .dept-badge {
+        display: inline-block;
+        background: #ccfbf1;
+        color: var(--primary-dark);
+        padding: 3px 12px;
+        border-radius: 50px;
+        font-size: .8rem;
+        font-weight: 600;
+    }
+
+    .doctor-info {
+        text-align: left;
+        padding: 14px 24px 0;
+        font-size: .88rem;
+        color: var(--muted);
+    }
+
+        .doctor-info div {
+            margin-bottom: 7px;
+        }
+
+        .doctor-info i {
+            color: var(--primary);
+            width: 22px;
+            display: inline-block;
+        }
+
+        .doctor-info strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+    .fee-tag {
+        display: inline-block;
+        margin-top: 6px;
+        background: #f0fdfa;
+        color: var(--primary-dark);
+        font-weight: 700;
+        border-radius: 12px;
+        padding: 6px 16px;
+    }
+
+    /* Schedule status on the card */
+    .schedule-tag {
+        margin: 12px 24px 0;
+        padding: 8px 12px;
+        border-radius: 12px;
+        font-size: .85rem;
+        font-weight: 600;
+        background: #e0e7ff;
+        color: #3730a3;
+    }
+
+        .schedule-tag.none {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+    .card-cta {
+        margin-top: 10px;
+        font-size: .85rem;
+        font-weight: 600;
+        color: var(--primary-dark);
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 50px 20px;
+        color: var(--muted);
+    }
+
+        .empty-state i {
+            font-size: 3rem;
+            color: #94a3b8;
+        }
+</style>
+
+<div class="container py-4">
+
+    <!-- HERO -->
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2><i class="bi bi-hospital-fill"></i> @Model.DepartmentName</h2>
+            <p>@Model.Doctors.Count @(Model.Doctors.Count == 1 ? "doctor" : "doctors") in this department. Select a doctor to set or change their schedule.</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a asp-controller="AdminHomePage" asp-action="AllDoctors" class="btn hero-btn outline">
+                <i class="bi bi-people"></i> All Doctors
+            </a>
+            <a asp-controller="AdminHomePage" asp-action="PageLoad" class="btn hero-btn">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    @if (!Model.Doctors.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-person-x"></i>
+            <p class="mt-2">No doctors found in this department.</p>
+        </div>
+    }
+    else
+    {
+        <!-- SEARCH -->
+        <div class="search-wrap">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input type="text" id="doctorSearch" class="form-control"
+                       placeholder="Search doctor by name..." autocomplete="off" />
+            </div>
+        </div>
+
+        <!-- DOCTORS -->
+        <div class="row g-4">
+            @foreach (var d in Model.Doctors)
+            {
+                var sch = schedules.FirstOrDefault(s => s.DId == d.DoctorId);
+
+                <div class="col-12 col-md-6 col-lg-4 doctor-col" data-name="@((d.DoctorName ?? "").ToLower())">
+                    <a class="card-link" asp-controller="AdminHomePage" asp-action="Schedule" asp-route-did="@d.DoctorId">
+                        <div class="doctor-card">
+                            <div class="doctor-banner"></div>
+                            <img class="doctor-photo"
+                                 src="~/DoctorPhoto/@(string.IsNullOrEmpty(d.Photo) ? "default.png" : d.Photo)"
+                                 alt="@d.DoctorName" />
+                            <h5>Dr. @d.DoctorName</h5>
+                            <span class="dept-badge">@Model.DepartmentName</span>
+
+                            <div class="doctor-info">
+                                <div><i class="bi bi-mortarboard-fill"></i><strong>@d.Qualification</strong></div>
+                                <div><i class="bi bi-briefcase-fill"></i>@d.Experience years of experience</div>
+                                <div><i class="bi bi-person-fill"></i>Age @d.Age</div>
+                            </div>
+
+                            <span class="fee-tag"><i class="bi bi-currency-rupee"></i>@d.Fee.ToString("N2") <small class="fw-normal">consultation</small></span>
+
+                            @if (sch == null)
+                            {
+                                <div class="schedule-tag none"><i class="bi bi-exclamation-circle"></i> No schedule yet</div>
+                                <div class="card-cta">Set schedule</div>
+                            }
+                            else
+                            {
+                                <div class="schedule-tag"><i class="bi bi-clock"></i> @sch.StartTime.ToString(@"hh\:mm") to @sch.EndTime.ToString(@"hh\:mm"), @sch.SlotMinutes min slots</div>
+                                <div class="card-cta">Edit schedule</div>
+                            }
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+
+        <div id="noResults" class="empty-state d-none">
+            <i class="bi bi-search"></i>
+            <p class="mt-2">No doctors match your search.</p>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        const searchBox = document.getElementById('doctorSearch');
+        const noResults = document.getElementById('noResults');
+
+        if (searchBox) {
+            searchBox.addEventListener('input', function () {
+                const term = this.value.trim().toLowerCase();
+                let anyVisible = false;
+
+                document.querySelectorAll('.doctor-col').forEach(col => {
+                    const match = col.dataset.name.includes(term);
+                    col.classList.toggle('d-none', !match);
+                    if (match) anyVisible = true;
+                });
+
+                noResults.classList.toggle('d-none', anyVisible);
+            });
+        }
+    </script>
+}

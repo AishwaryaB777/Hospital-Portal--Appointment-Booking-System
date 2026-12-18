@@ -1,0 +1,259 @@
+﻿@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "Book Appointment";
+    var departments = (List<SelectListItem>)ViewBag.Departments;
+}
+
+<partial name="_PatientStyle" />
+@Html.AntiForgeryToken()
+
+<div class="container py-4 portal">
+
+    <div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="eyebrow">BOOK AN APPOINTMENT</div>
+            <h2>Find a doctor and pick a time</h2>
+        </div>
+        <a asp-action="PageLoad" class="hero-btn ghost">Back to my appointments</a>
+    </div>
+
+    <div class="book-layout">
+        <div>
+            <section class="step" id="s1">
+                <div class="step-head"><span class="num">1</span><h5>Choose a department</h5></div>
+                <div class="chips" id="deps">
+                    @foreach (var d in departments)
+                    {
+                        <button type="button" class="chip" aria-pressed="false" data-id="@d.Value">@d.Text</button>
+                    }
+                </div>
+            </section>
+
+            <section class="step locked" id="s2" inert>
+                <div class="step-head"><span class="num">2</span><h5>Choose a doctor</h5></div>
+                <div id="docs" class="doc-grid"></div>
+                <p id="docsMsg" class="muted">Pick a department first.</p>
+            </section>
+
+            <section class="step locked" id="s3" inert>
+                <div class="step-head"><span class="num">3</span><h5>Pick a date</h5></div>
+                <div id="days" class="day-strip"></div>
+            </section>
+
+            <section class="step locked" id="s4" inert>
+                <div class="step-head"><span class="num">4</span><h5>Pick a time</h5></div>
+                <div id="slots" aria-live="polite"><p class="muted">Pick a date first.</p></div>
+            </section>
+
+            <section class="step locked" id="s5" inert>
+                <div class="step-head"><span class="num">5</span><h5>Reason for your visit</h5></div>
+                <input id="reason" class="form-control mb-3" maxlength="50" placeholder="Tell the doctor why you are coming" aria-label="Reason for visit" />
+                <div class="chips" id="reasonChips">
+                    <button type="button" class="chip">General check-up</button>
+                    <button type="button" class="chip">Fever</button>
+                    <button type="button" class="chip">Follow-up visit</button>
+                    <button type="button" class="chip">Pain</button>
+                    <button type="button" class="chip">Skin problem</button>
+                </div>
+            </section>
+        </div>
+
+        <aside class="panel summary" aria-label="Booking summary">
+            <h5 class="mb-2">Your booking</h5>
+            <div class="sum-row"><span>Doctor</span><span id="sumDoc">Not chosen</span></div>
+            <div class="sum-row"><span>Date</span><span id="sumDate">Not chosen</span></div>
+            <div class="sum-row"><span>Time</span><span id="sumTime">Not chosen</span></div>
+            <div class="sum-row"><span>Fee</span><span id="sumFee">-</span></div>
+            <button type="button" id="confirm" class="btn-main w-100 mt-3" disabled>Confirm booking</button>
+            <p class="muted mt-2">You can cancel up to 2 hours before your visit.</p>
+        </aside>
+    </div>
+</div>
+
+<div id="toast" class="toast-box" role="status" aria-live="polite"></div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+        const photoBase = '@Url.Content("~/DoctorPhoto/")';
+        const doctorsUrl = '@Url.Action("DoctorsJson", "PatientHomePage")';
+        const slotsUrl = '@Url.Action("SlotsJson", "PatientHomePage")';
+        const bookUrl = '@Url.Action("BookSlot", "PatientHomePage")';
+        const homeUrl = '@Url.Action("PageLoad", "PatientHomePage")';
+        const S = { doc: null, date: null, slot: null };
+        const reasonEl = document.getElementById('reason');
+        const confirmBtn = document.getElementById('confirm');
+        let latestSlots = 0;
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+        function t12(t) {
+            let [h, m] = t.split(':'); h = +h;
+            return (h % 12 || 12) + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM');
+        }
+        function fmt(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function lock(id, on) {
+            const s = document.getElementById(id);
+            s.classList.toggle('locked', on);
+            s.inert = on;
+        }
+        function press(container, btn) {
+            container.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+            btn.setAttribute('aria-pressed', 'true');
+        }
+        function toast(msg, ok = true) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast-box show' + (ok ? '' : ' bad');
+            clearTimeout(t._h);
+            t._h = setTimeout(() => t.className = 'toast-box', 3500);
+        }
+        async function post(url, data) {
+            try {
+                const r = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body: new URLSearchParams(data) });
+                return await r.json();
+            } catch { return { ok: false, message: 'Something went wrong. Please try again.' }; }
+        }
+
+        function updateSummary() {
+            document.getElementById('sumDoc').textContent = S.doc ? 'Dr. ' + S.doc.name : 'Not chosen';
+            document.getElementById('sumFee').textContent = S.doc ? '₹' + Number(S.doc.fee).toLocaleString('en-IN') : '-';
+            document.getElementById('sumDate').textContent = S.date
+                ? new Date(S.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long' }) : 'Not chosen';
+            document.getElementById('sumTime').textContent = S.slot ? t12(S.slot.start) + ' to ' + t12(S.slot.end) : 'Not chosen';
+            confirmBtn.disabled = !(S.doc && S.date && S.slot && reasonEl.value.trim());
+        }
+
+        // 1. department
+        document.getElementById('deps').addEventListener('click', async e => {
+            const btn = e.target.closest('.chip'); if (!btn) return;
+            press(document.getElementById('deps'), btn);
+            S.doc = null; S.date = null; S.slot = null;
+            document.querySelectorAll('#days .day-btn').forEach(b => b.setAttribute('aria-pressed', 'false'));
+            lock('s3', true); lock('s4', true); lock('s5', true);
+            document.getElementById('slots').replaceChildren(el('p', 'muted', 'Pick a date first.'));
+            updateSummary();
+            lock('s2', false);
+
+            const docs = document.getElementById('docs'), msg = document.getElementById('docsMsg');
+            docs.replaceChildren(); msg.textContent = 'Loading doctors...';
+            const r = await fetch(doctorsUrl + '?depId=' + btn.dataset.id);
+            const list = r.ok ? await r.json() : [];
+            msg.textContent = list.length ? '' : 'No doctors are taking appointments in this department yet.';
+            list.forEach(d => docs.append(doctorCard(d)));
+        });
+
+        // 2. doctor
+        function doctorCard(d) {
+            const b = el('button', 'doc-card'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+            const img = el('img'); img.src = photoBase + d.photo; img.alt = '';
+            img.onerror = () => { img.onerror = null; img.src = photoBase + 'default.png'; };
+            const txt = el('span');
+            txt.append(el('span', 'n', 'Dr. ' + d.name), el('span', 'q', d.qualification + ', ' + d.experience + ' yrs'),
+                       el('span', 'f', '₹' + Number(d.fee).toLocaleString('en-IN')));
+            b.append(img, txt);
+            b.onclick = () => {
+                press(document.getElementById('docs'), b);
+                S.doc = d; S.date = null; S.slot = null;
+                document.querySelectorAll('#days .day-btn').forEach(x => x.setAttribute('aria-pressed', 'false'));
+                lock('s3', false); lock('s4', true); lock('s5', true);
+                document.getElementById('slots').replaceChildren(el('p', 'muted', 'Pick a date first.'));
+                updateSummary(); watch(d.id);
+            };
+            return b;
+        }
+
+        // 3. date (next 14 days)
+        const days = document.getElementById('days');
+        for (let i = 0; i < 14; i++) {
+            const d = new Date(); d.setDate(d.getDate() + i);
+            const b = el('button', 'day-btn'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+            b.append(el('span', '', i === 0 ? 'Today' : d.toLocaleDateString('en-IN', { weekday: 'short' })),
+                     el('b', '', d.getDate()),
+                     el('span', '', d.toLocaleDateString('en-IN', { month: 'short' })));
+            b.onclick = () => {
+                press(days, b);
+                S.date = fmt(d); S.slot = null;
+                lock('s4', false); lock('s5', true);
+                updateSummary(); loadSlots();
+            };
+            days.append(b);
+        }
+
+        // 4. time
+        async function loadSlots() {
+            if (!S.doc || !S.date) return;
+            const mine = ++latestSlots, box = document.getElementById('slots');
+            const r = await fetch(slotsUrl + '?did=' + S.doc.id + '&date=' + S.date);
+            if (!r.ok || mine !== latestSlots) return;
+            const data = await r.json();
+            if (mine !== latestSlots) return;
+
+            box.replaceChildren();
+            if (S.slot && !data.slots.some(x => x.tid === S.slot.tid && !x.booked)) {
+                S.slot = null; lock('s5', true);
+                toast('That time was just taken. Please pick another.', false);
+            }
+            if (data.onLeave) {
+                box.append(el('div', 'note', 'Dr. ' + S.doc.name + ' is on leave on this day. Please pick another date.'));
+            } else if (!data.slots.some(x => !x.booked)) {
+                box.append(el('div', 'note', 'No times are available on this day. Please try another date.'));
+            }
+            [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]].forEach(([name, from, to]) => {
+                const part = data.slots.filter(x => parseInt(x.start) >= from && parseInt(x.start) < to);
+                if (!part.length) return;
+                box.append(el('div', 'slot-group', name));
+                const grid = el('div', 'slot-grid');
+                part.forEach(s => {
+                    const b = el('button', 'slot-btn', t12(s.start)); b.type = 'button';
+                    b.disabled = s.booked;
+                    b.setAttribute('aria-pressed', S.slot && S.slot.tid === s.tid ? 'true' : 'false');
+                    if (s.booked) b.setAttribute('aria-label', t12(s.start) + ', already booked');
+                    b.onclick = () => { press(grid.parentElement, b); S.slot = s; lock('s5', false); updateSummary(); };
+                    grid.append(b);
+                });
+                box.append(grid);
+            });
+            updateSummary();
+        }
+
+        // 5. reason
+        document.getElementById('reasonChips').addEventListener('click', e => {
+            const b = e.target.closest('.chip'); if (!b) return;
+            reasonEl.value = b.textContent; updateSummary();
+        });
+        reasonEl.addEventListener('input', updateSummary);
+
+        // confirm
+        confirmBtn.onclick = async () => {
+            confirmBtn.disabled = true; confirmBtn.textContent = 'Booking...';
+            const res = await post(bookUrl, { did: S.doc.id, tid: S.slot.tid, reason: reasonEl.value });
+            if (res.ok) { location.href = homeUrl + '?booked=1'; return; }
+            toast(res.message, false);
+            confirmBtn.textContent = 'Confirm booking';
+            S.slot = null; lock('s5', true);
+            await loadSlots(); updateSummary();
+        };
+
+        // live updates: refresh the times when anyone books or cancels this doctor's slots
+        const conn = new signalR.HubConnectionBuilder().withUrl('/appointmentHub').withAutomaticReconnect().build();
+        let watched = null;
+        const ready = conn.start().catch(() => { });
+        async function watch(id) {
+            await ready;
+            if (conn.state !== 'Connected') return;
+            if (watched) await conn.invoke('Unwatch', watched);
+            watched = id;
+            await conn.invoke('Watch', id);
+        }
+        conn.on('SlotsChanged', loadSlots);
+        conn.onreconnected(() => { if (watched) { const w = watched; watched = null; watch(w); } loadSlots(); });
+    </script>
+}

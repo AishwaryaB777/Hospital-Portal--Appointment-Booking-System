@@ -1,0 +1,278 @@
+﻿@model ASPCoreProjectHospital.Models.PatientRegistration
+
+@{
+    ViewData["Title"] = "Patient Registration";
+}
+
+<style>
+    body {
+        background: #f2f6fc;
+    }
+
+    .registration-wrapper {
+        min-height: 90vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 35px 15px;
+    }
+
+    .registration-card {
+        width: 100%;
+        max-width: 650px;
+        background: white;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 8px 35px rgba(35,70,110,0.10);
+    }
+
+    .registration-header {
+        background: linear-gradient(135deg, #075985, #168aad);
+        color: white;
+        padding: 28px 35px;
+    }
+
+        .registration-header h3 {
+            font-weight: 700;
+            margin-bottom: 7px;
+        }
+
+        .registration-header p {
+            margin: 0;
+            color: #e0f2fe;
+            font-size: 14px;
+        }
+
+    .registration-body {
+        padding: 32px 38px;
+    }
+
+    .section-heading {
+        color: #075985;
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 18px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e5edf5;
+    }
+
+    .form-label {
+        font-weight: 600;
+        color: #334155;
+        font-size: 14px;
+        margin-bottom: 7px;
+    }
+
+    .form-control, .form-select {
+        border: 1px solid #dbe4ee;
+        border-radius: 8px;
+        padding: 11px 13px;
+        font-size: 14px;
+        background: #fbfdff;
+    }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #168aad;
+            box-shadow: 0 0 0 3px rgba(22,138,173,0.12);
+        }
+
+    .register-btn {
+        background: linear-gradient(135deg, #075985, #168aad);
+        border: none;
+        border-radius: 9px;
+        padding: 12px;
+        font-weight: 600;
+        font-size: 15px;
+        color: white;
+        transition: 0.2s;
+    }
+
+        .register-btn:hover {
+            background: #064e75;
+            color: white;
+            transform: translateY(-1px);
+        }
+
+    .login-text {
+        color: #64748b;
+        font-size: 14px;
+    }
+
+        .login-text a {
+            color: #087da5;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+    .validation {
+        font-size: 12px;
+    }
+
+    .success-message {
+        border-radius: 9px;
+        padding: 13px 16px;
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        margin-bottom: 22px;
+        font-size: 14px;
+    }
+
+    .error-message {
+        border-radius: 9px;
+        padding: 13px 16px;
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        margin-bottom: 22px;
+        font-size: 14px;
+    }
+
+    @@media (max-width: 576px) {
+        .registration-body {
+            padding: 25px 20px;
+        }
+
+        .registration-header {
+            padding: 25px 22px;
+        }
+    }
+</style>
+
+<div class="registration-wrapper">
+    <div class="registration-card">
+
+        <div class="registration-header">
+            <h3>Patient Registration</h3>
+            <p>Create your account to access hospital services.</p>
+        </div>
+
+        <div class="registration-body">
+
+            @if (TempData["Msg"] != null)
+            {
+                <div class="success-message">
+                    <strong>✓ Registration Successful!</strong>
+                    <div>@TempData["Msg"]</div>
+                </div>
+            }
+
+            @if (TempData["Error"] != null)
+            {
+                <div class="error-message">
+                    <strong>Registration Failed!</strong>
+                    <div>@TempData["Error"]</div>
+                </div>
+            }
+
+            <form asp-action="ButtonClick"
+                  asp-controller="PatientRegistration"
+                  method="post">
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger validation mb-3"></div>
+
+                <div class="section-heading">
+                    Personal Information
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PatientName" class="form-label">Full Name</label>
+                    <input asp-for="PatientName" class="form-control"
+                           placeholder="Enter your full name" />
+                    <span asp-validation-for="PatientName"
+                          class="text-danger validation"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="PAge" class="form-label">Age</label>
+                    <input asp-for="PAge" type="number" class="form-control"
+                           placeholder="Enter your age" min="1" max="120" required />
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="PDOB" class="form-label">Date of Birth</label>
+                        <input asp-for="PDOB" type="date" class="form-control"
+                               max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <span asp-validation-for="PDOB"
+                              class="text-danger validation"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="PGender" class="form-label">Gender</label>
+                        <select asp-for="PGender" class="form-select">
+                            <option value="">-- Select Gender --</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <span asp-validation-for="PGender"
+                              class="text-danger validation"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PBloodGroup" class="form-label">Blood Group</label>
+                    <select asp-for="PBloodGroup" class="form-select">
+                        <option value="">-- Select Blood Group --</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
+                    </select>
+                    <span asp-validation-for="PBloodGroup"
+                          class="text-danger validation"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="PAddress" class="form-label">Address</label>
+                    <textarea asp-for="PAddress" class="form-control"
+                              rows="3"
+                              placeholder="Enter your residential address"></textarea>
+                    <span asp-validation-for="PAddress"
+                          class="text-danger validation"></span>
+                </div>
+
+                <div class="section-heading">
+                    Account Information
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PUsername" class="form-label">Username</label>
+                    <input asp-for="PUsername" class="form-control"
+                           placeholder="Choose a username" />
+                    <span asp-validation-for="PUsername"
+                          class="text-danger validation"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="PPassword" class="form-label">Password</label>
+                    <input asp-for="PPassword" type="password"
+                           class="form-control"
+                           placeholder="Create a password" />
+                    <span asp-validation-for="PPassword"
+                          class="text-danger validation"></span>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn register-btn">
+                        Register Now →
+                    </button>
+                </div>
+
+            </form>
+
+            <div class="text-center mt-4 login-text">
+                Already have an account?
+                <a asp-action="Login" asp-controller="Account">Login here</a>
+            </div>
+
+        </div>
+    </div>
+</div>
+

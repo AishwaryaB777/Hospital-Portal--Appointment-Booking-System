@@ -1,0 +1,300 @@
+﻿@model ASPCoreProjectHospital.Models.Login
+
+@{
+    ViewData["Title"] = "Hospital Login";
+}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+
+<style>
+    body {
+        background: linear-gradient(135deg, #ccfbf1 0%, #e0e7ff 100%);
+        min-height: 100vh;
+    }
+
+    .login-wrap {
+        min-height: 80vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .login-card {
+        display: flex;
+        width: 100%;
+        max-width: 900px;
+        background: #fff;
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(0,0,0,.15);
+    }
+
+    /* Left side */
+    .login-side {
+        flex: 1;
+        background: linear-gradient(135deg, #0d9488, #6366f1);
+        color: #fff;
+        padding: 48px 40px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .login-side::before, .login-side::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255,255,255,.1);
+        }
+
+        .login-side::before {
+            width: 220px;
+            height: 220px;
+            top: -70px;
+            right: -70px;
+        }
+
+        .login-side::after {
+            width: 160px;
+            height: 160px;
+            bottom: -50px;
+            left: -40px;
+        }
+
+        .login-side .logo {
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            background: rgba(255,255,255,.2);
+            display: grid;
+            place-items: center;
+            font-size: 2.2rem;
+            margin-bottom: 22px;
+        }
+
+        .login-side h2 {
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .login-side p {
+            opacity: .9;
+            line-height: 1.6;
+        }
+
+    .side-points {
+        list-style: none;
+        padding: 0;
+        margin: 22px 0 0;
+    }
+
+        .side-points li {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .side-points i {
+            background: rgba(255,255,255,.2);
+            border-radius: 50%;
+            padding: 5px;
+            font-size: .85rem;
+        }
+
+    /* Right side */
+    .login-form-box {
+        flex: 1;
+        padding: 48px 44px;
+    }
+
+        .login-form-box h3 {
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 4px;
+        }
+
+        .login-form-box .sub {
+            color: #64748b;
+            margin-bottom: 28px;
+        }
+
+    .input-group-custom {
+        position: relative;
+        margin-bottom: 20px;
+    }
+
+        .input-group-custom label {
+            font-weight: 600;
+            font-size: .88rem;
+            margin-bottom: 6px;
+            display: block;
+            color: #334155;
+        }
+
+        .input-group-custom .icon {
+            position: absolute;
+            left: 16px;
+            bottom: 13px;
+            color: #0d9488;
+            font-size: 1.1rem;
+        }
+
+        .input-group-custom .form-control {
+            border-radius: 12px;
+            padding: 12px 44px;
+            border: 1.5px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+            .input-group-custom .form-control:focus {
+                border-color: #0d9488;
+                box-shadow: 0 0 0 .2rem rgba(13,148,136,.15);
+                background: #fff;
+            }
+
+    .toggle-pass {
+        position: absolute;
+        right: 16px;
+        bottom: 11px;
+        cursor: pointer;
+        color: #94a3b8;
+        font-size: 1.15rem;
+    }
+
+        .toggle-pass:hover {
+            color: #0d9488;
+        }
+
+    .btn-login {
+        width: 100%;
+        background: linear-gradient(135deg, #0d9488, #0f766e);
+        color: #fff;
+        border: 0;
+        border-radius: 50px;
+        padding: 13px;
+        font-weight: 600;
+        font-size: 1.05rem;
+        transition: .25s;
+    }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(13,148,136,.35);
+            color: #fff;
+        }
+
+    .error-box {
+        background: #fee2e2;
+        color: #991b1b;
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin-bottom: 18px;
+        font-size: .9rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .register-line {
+        text-align: center;
+        margin-top: 22px;
+        color: #64748b;
+        font-size: .92rem;
+    }
+
+        .register-line a {
+            color: #0d9488;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+            .register-line a:hover {
+                text-decoration: underline;
+            }
+
+    @@media (max-width: 768px) {
+        .login-side {
+            display: none;
+        }
+
+        .login-form-box {
+            padding: 36px 26px;
+        }
+    }
+</style>
+
+<div class="login-wrap">
+    <div class="login-card">
+
+        <!-- LEFT PANEL -->
+        <div class="login-side">
+            <div class="logo"><i class="bi bi-hospital"></i></div>
+            <h2>Green Care Hospital</h2>
+            <p>Book appointments, manage schedules and stay connected with your doctors, all in one place.</p>
+            <ul class="side-points">
+                <li><i class="bi bi-check-lg"></i> Easy appointment booking</li>
+                <li><i class="bi bi-check-lg"></i> Doctor schedules at a glance</li>
+                <li><i class="bi bi-check-lg"></i> Secure and private</li>
+            </ul>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="login-form-box">
+            <h3>Welcome Back</h3>
+            <p class="sub">Please login to your account</p>
+
+            @if (!string.IsNullOrEmpty(ViewBag.message as string))
+            {
+                <div class="error-box">
+                    <i class="bi bi-exclamation-circle-fill"></i> @ViewBag.message
+                </div>
+            }
+
+            <form asp-controller="Login" asp-action="ButtonClick" method="post">
+
+                <div class="input-group-custom">
+                    <label asp-for="LUsername">Username</label>
+                    <i class="bi bi-person icon"></i>
+                    <input asp-for="LUsername" class="form-control" placeholder="Enter your username" required />
+                </div>
+
+                <div class="input-group-custom">
+                    <label asp-for="LPassword">Password</label>
+                    <i class="bi bi-lock icon"></i>
+                    <input asp-for="LPassword" type="password" class="form-control"
+                           placeholder="Enter your password" required id="passField" />
+                    <i class="bi bi-eye toggle-pass" id="toggleIcon" onclick="togglePassword()"></i>
+                </div>
+
+                <button type="submit" class="btn btn-login">
+                    <i class="bi bi-box-arrow-in-right"></i> Login
+                </button>
+
+                <div class="register-line">
+                    New patient?
+                    <a asp-controller="PatientRegistration" asp-action="PageLoad">Create an account</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function togglePassword() {
+        var f = document.getElementById('passField');
+        var i = document.getElementById('toggleIcon');
+        if (f.type === 'password') {
+            f.type = 'text';
+            i.className = 'bi bi-eye-slash toggle-pass';
+        } else {
+            f.type = 'password';
+            i.className = 'bi bi-eye toggle-pass';
+        }
+    }
+</script>
